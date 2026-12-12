@@ -1,0 +1,166 @@
+package dev.ambati.apptracker.scan
+
+import dev.ambati.apptracker.model.Concern
+import dev.ambati.apptracker.model.ManifestQueries
+import dev.ambati.apptracker.model.PermissionEntry
+import dev.ambati.apptracker.model.Severity
+import dev.ambati.apptracker.model.SpecialAccess
+import dev.ambati.apptracker.model.TrackerSdk
+
+/**
+ * Turns raw facts into plain-language concerns. Rules are intentionally simple and
+ * explainable — every concern says exactly what the app can do, not a vague "risky".
+ */
+object RiskEngine {
+
+    private const val GOOGLE_PLAY = "com.android.vending"
+    private val TRUSTED_STORES = setOf(
+        GOOGLE_PLAY, "com.google.android.packageinstaller.store", "com.sec.android.app.samsungapps",
+        "com.amazon.venezia", "org.fdroid.fdroid", "com.aurora.store", "com.huawei.appmarket",
+    )
+
+    data class Input(
+        val isSystem: Boolean,
+        val installer: String?,
+        val targetSdk: Int,
+        val permissions: List<PermissionEntry>,
+        val requestsQueryAllPackages: Boolean,
+        val specialAccess: Set<SpecialAccess>,
+        val queries: ManifestQueries,
+        val trackers: List<TrackerSdk>,
+        /** How many of the queried packages are installed on this phone. */
+        val queriedInstalledCount: Int,
+    )
+
+    fun evaluate(i: Input): List<Concern> {
+        val out = mutableListOf<Concern>()
+
+        // 1. Special access that is actually switched on
+        for (sa in i.specialAccess) {
+            // Pre-installed keyboards / SMS apps are expected; still listed as info.
+            val expectedForSystem = i.isSystem &&
+                (sa == SpecialAccess.KEYBOARD || sa == SpecialAccess.DEFAULT_SMS)
+            out += Concern(
+                if (expectedForSystem) Severity.LOW else sa.severity,
+                sa.label,
+                sa.explain,
+            )
+        }
+
+        // 2. Granted runtime permissions that expose personal data
+        val grantedNames = i.permissions.filter { it.granted }.map { it.name }.toSet()
+        val smsRead = grantedNames.intersect(SMS_READ)
+        if (smsRead.isNotEmpty()) {
+            out += Concern(
+                if (i.isSystem) Severity.MEDIUM else Severity.HIGH,
+                "Can read your SMS (incl. OTPs)",
+                permissionWhy("android.permission.READ_SMS"),
+            )
+        }
+        for (p in i.permissions.filter { it.granted && it.name !in SMS_READ }) {
+            val info = PermissionCatalog.info(p.name) ?: continue
+            val sev = info.severity ?: continue
+            out += Concern(
+                if (i.isSystem && sev == Severity.HIGH) Severity.MEDIUM else sev,
+                "Allowed: ${info.friendly}",
+                permissionWhy(p.name),
+            )
+        }
+
+        // 3. App discovery: can it find out what other apps you have?
+        if (i.requestsQueryAllPackages && !i.isSystem) {
+            out += Concern(
+                Severity.MEDIUM,
+                "Can see every app you have installed",
+                "Uses QUERY_ALL_PACKAGES. Your app list reveals your bank, health, dating and religious apps.",
+            )
+        }
+        if (i.queries.hasBroadLauncherQuery && !i.isSystem) {
+            out += Concern(
+                Severity.MEDIUM,
+                "Can see every app with a home-screen icon",
+                "Its manifest asks for all apps that respond to the launcher intent — effectively your whole app list, without the restricted permission.",
+            )
+        }
+        val n = i.queries.packages.size
+        if (n > 0 && !i.isSystem) {
+            val cats = PackageCategories.breakdown(i.queries.packages)
+                .filterKeys { it.sensitive }
+                .map { (c, l) -> "${l.size} ${c.label.lowercase()}" }
+            val sev = when {
+                n >= 300 -> Severity.HIGH
+                n >= 50 -> Severity.MEDIUM
+                else -> Severity.LOW
+            }
+            val catText = if (cats.isEmpty()) "" else " Includes " + cats.joinToString(", ") + "."
+            out += Concern(
+                sev,
+                "Checks whether $n specific apps are installed",
+                "It can tell which of these you have (${i.queriedInstalledCount} of them are on this phone).$catText",
+            )
+        }
+
+        // 4. Install source & age of the app's rules
+        if (!i.isSystem && (i.installer == null || i.installer !in TRUSTED_STORES)) {
+            out += Concern(
+                Severity.MEDIUM,
+                "Not installed from an app store",
+                "Installed by ${i.installer ?: "an unknown source (sideloaded / adb)"}. Store-installed apps get malware scanning; this one may not have.",
+            )
+        }
+        if (!i.isSystem && i.targetSdk in 1..22) {
+            out += Concern(
+                Severity.MEDIUM,
+                "Built for very old Android (API ${i.targetSdk})",
+                "Apps targeting Android 5.1 or lower were granted dangerous permissions at install time without asking.",
+            )
+        }
+
+        // 5. Trackers (from the app's code when scanned, else its manifest)
+        val tracking = i.trackers.filter { t ->
+            t.categories.any { it in TRACKING_CATEGORIES }
+        }
+        if (tracking.isNotEmpty()) {
+            val byCat = TRACKING_CATEGORIES.mapNotNull { c ->
+                val n = tracking.count { c in it.categories }
+                if (n == 0) null else "$n ${CATEGORY_WORD[c] ?: c.lowercase()}"
+            }
+            val sensitive = tracking.any { t -> t.categories.any { it == "Location" || it == "Identification" || it == "Profiling" } }
+            out += Concern(
+                if (tracking.size >= 5 || sensitive) Severity.MEDIUM else Severity.LOW,
+                "${tracking.size} tracker${if (tracking.size > 1) "s" else ""} in this app",
+                byCat.joinToString(", ") + ". " + tracking.take(6).joinToString(", ") { it.name } +
+                    if (tracking.size > 6) " +${tracking.size - 6} more" else "",
+            )
+        }
+
+        return out.sortedBy { it.severity.ordinal }
+    }
+
+    private val TRACKING_CATEGORIES = listOf("Advertisement", "Profiling", "Location", "Identification", "Analytics")
+    private val CATEGORY_WORD = mapOf(
+        "Advertisement" to "advertising", "Profiling" to "profiling", "Location" to "location",
+        "Identification" to "identification", "Analytics" to "analytics",
+    )
+
+    private val SMS_READ = setOf("android.permission.READ_SMS", "android.permission.RECEIVE_SMS")
+
+    private fun permissionWhy(name: String): String = when (name) {
+        "android.permission.READ_SMS", "android.permission.RECEIVE_SMS" ->
+            "One-time passwords from banks arrive by SMS; this app can read them."
+        "android.permission.SEND_SMS" -> "Can send texts without opening your messaging app."
+        "android.permission.READ_CALL_LOG" -> "Sees who you called, who called you, and for how long."
+        "android.permission.PROCESS_OUTGOING_CALLS" -> "Sees every number you dial."
+        "android.permission.ACCESS_BACKGROUND_LOCATION" -> "Can track where you are even when you're not using it."
+        "android.permission.ACCESS_FINE_LOCATION" -> "Knows your location to within a few meters while in use."
+        "android.permission.CAMERA" -> "Can take photos/video while in use."
+        "android.permission.RECORD_AUDIO" -> "Can record audio while in use."
+        "android.permission.READ_CONTACTS" -> "Can upload your whole address book."
+        "android.permission.READ_PHONE_STATE" -> "Sees your carrier, call state and some device identifiers."
+        "android.permission.READ_MEDIA_IMAGES", "android.permission.READ_EXTERNAL_STORAGE" ->
+            "Can read all photos on the device, not just ones you pick."
+        "android.permission.ACCESS_MEDIA_LOCATION" -> "Can read the GPS location saved inside your photos."
+        "android.permission.BODY_SENSORS_BACKGROUND" -> "Reads health sensors even when closed."
+        else -> "Granted by you (or at install). Review it in the app's settings if unexpected."
+    }
+}

@@ -1,0 +1,21 @@
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+keystore.properties
+*.jks
+*.keystore
+# phone test output contains your own app list
+phone-test/
+# Android platform-tools (adb) downloaded for local testing
+tools/
+# local-only artifacts
+/app-debug.apk
+/_to_delete/
+/screenshots/
+# local Claude Code settings
+.claude/

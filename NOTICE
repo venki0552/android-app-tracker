@@ -1,0 +1,37 @@
+Android App Tracker
+Copyright (C) 2026 Venkata Ambati
+
+This program is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software Foundation,
+either version 3 of the License, or (at your option) any later version. See LICENSE.
+
+Third-party material shipped inside the app (APK)
+==================================================
+
+Tracker signatures (app/src/main/assets/exodus_trackers.json)
+  Derived from the Exodus Privacy tracker database, fetched 2026-12-12:
+  https://reports.exodus-privacy.eu.org/api/trackers
+  Database: Open Database License (ODbL) v1.0
+    https://opendatacommons.org/licenses/odbl/1-0/
+  Contents: Database Contents License (DbCL) v1.0
+    https://opendatacommons.org/licenses/dbcl/1-0/
+  Only tracker names, categories and code signatures are kept. The derived file is
+  shared under the same terms. See app/src/main/assets/TRACKER_DATA_NOTICE.txt.
+  This project is not affiliated with or endorsed by Exodus Privacy.
+
+Libraries compiled into the app
+  Kotlin standard library, kotlinx.coroutines        Apache-2.0  (JetBrains)
+  AndroidX Core, Activity, Lifecycle, WorkManager     Apache-2.0  (The Android Open Source Project)
+  Jetpack Compose UI, Material 3, Material Icons      Apache-2.0  (The Android Open Source Project)
+
+Build and test tools (not shipped in the app)
+  Android Gradle Plugin, Gradle                       Apache-2.0
+  Paparazzi (screenshot tests)                         Apache-2.0  (Cash App)
+  JUnit 4                                              EPL-1.0
+  org.json (JVM unit tests)                            Public Domain
+  Android platform-tools (adb, used by phone-test.sh)  Downloaded separately; not part of this repository
+
+App icon and screenshots
+  Original artwork created for this project, under the same license as the code.
+  docs/images/tiktok-*.png are screenshots of this app's own analysis screen. TikTok
+  is a trademark of its owner; it appears only as an analysed app, with no endorsement.

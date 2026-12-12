@@ -36,7 +36,7 @@ Android doesn't answer that anywhere, so I built an app that does. Running it on
 
 ## Example: TikTok
 
-Screenshots from my own phone (Galaxy S23, Android 17), taken with release v0.2.0. This is the page App Tracker shows for TikTok 48.1.4, installed from the Play Store, in December 2026.
+Screenshots from my own phone (Galaxy S23, Android 17), taken with version 0.2.1. This is the page App Tracker shows for TikTok 48.1.4, installed from the Play Store, in December 2026.
 
 <p>
 <img src="docs/images/tiktok-overview.png" alt="TikTok analysis: verdict and the three concerns" width="260">
@@ -57,7 +57,7 @@ What it found:
   - Social and messaging (14): WhatsApp, WhatsApp Business, Telegram, Snapchat, X, Reddit, Messenger, Instagram, Facebook, Discord, Pinterest and YouTube, plus two TikTok builds.
   - Other (79): browsers (Chrome, Firefox, Samsung Browser), music apps (Spotify, Apple Music, Amazon Music, Deezer, SoundCloud, YouTube Music), more messengers (LINE, KakaoTalk, Viber, Zalo, VK), carrier and pre-install apps, and phone-maker security centres (ColorOS, MIUI, Meizu).
 - **It looks for 26 kinds of app** (intent queries), such as anything that can open a link, share a file, take a photo or dial a number.
-- **It contains 7 SDKs from the Exodus Privacy tracker list:** AppsFlyer, Facebook Analytics, Facebook Login, Facebook Share, Google Firebase Analytics, IAB Open Measurement and Pangle. Six of them fall into an advertising, identification or analytics category, which is what the "6 trackers" concern counts.
+- **It contains 7 trackers from the Exodus Privacy list:** AppsFlyer, Facebook Analytics, Facebook Login, Facebook Share, Google Firebase Analytics, IAB Open Measurement and Pangle. Six fall into an advertising, identification or analytics category; Facebook Share has no category and is counted as "other".
 
 Many of these entries are ordinary integrations, such as sharing a video to another app or signing in with it. The point is that Android Settings never shows you this list.
 
@@ -149,6 +149,8 @@ No internet permission, no account, no analytics, and backups are disabled. See 
 
 - **Obfuscated SDKs:** trackers are matched by class name, like Exodus does, so SDKs with renamed packages are missed.
 - **Special-access readings:** some phone makers block reading another app's app-op state. Those show as "not detected" rather than as false alarms.
+- **App stores:** an installer counts as an app store only if it is pre-installed or signed with a key App Tracker knows (F-Droid). A package name alone can be faked. Apps installed through Aurora Store are therefore shown as not coming from a store.
+- **Unreadable code:** if part of an app's code can't be read (a DEX file over 96 MB, or one with broken entries), the app's page says "Code scan incomplete" and lists the trackers found in the rest.
 - **Hidden apps:** apps inside Private Space, a work profile or another user profile aren't visible.
 - **Categories:** package categories come from a curated list plus keyword guesses. Contributions are welcome.
 - **Default apps:** your default phone and SMS apps are currently scored as high risk for permissions their role requires. This is being fixed.
@@ -156,7 +158,7 @@ No internet permission, no account, no analytics, and backups are disabled. See 
 ## Testing
 
 ```
-./gradlew testDebugUnitTest      # 26 tests: manifest parser, DEX scanner, risk rules, report, 12 screenshot tests
+./gradlew testDebugUnitTest      # 38 tests: manifest parser, DEX scanner, risk rules, report, crafted-APK hardening, 12 screenshot tests
 ./gradlew recordPaparazziDebug   # re-render UI screenshots
 ./phone-test.sh                  # real phone over USB: install, walk every screen, save screenshots + timings
 ```

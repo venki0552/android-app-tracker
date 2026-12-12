@@ -2,7 +2,9 @@ package dev.ambati.apptracker.scan
 
 import dev.ambati.apptracker.model.ManifestQueries
 import dev.ambati.apptracker.model.QueryIntent
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.util.zip.ZipFile
 
 /**
@@ -20,11 +22,27 @@ object ManifestReader {
             ZipFile(apkPath).use { zip ->
                 val entry = zip.getEntry("AndroidManifest.xml")
                     ?: return ManifestQueries(error = "No manifest in APK")
-                val bytes = zip.getInputStream(entry).use { it.readBytes() }
+                val bytes = zip.getInputStream(entry).use { it.readAtMost(MAX_MANIFEST_BYTES) }
+                    ?: return ManifestQueries(error = "Manifest too large to read")
                 parseQueries(bytes)
             }
         } catch (e: Exception) {
             ManifestQueries(error = e.javaClass.simpleName + ": " + (e.message ?: ""))
+        }
+    }
+
+    /** Real manifests are a few hundred KB. The cap stops one that inflates to gigabytes. */
+    private const val MAX_MANIFEST_BYTES = 16 * 1024 * 1024
+
+    /** Reads the whole stream, or returns null as soon as it turns out to be longer than [max]. */
+    private fun InputStream.readAtMost(max: Int): ByteArray? {
+        val out = ByteArrayOutputStream()
+        val chunk = ByteArray(64 * 1024)
+        while (true) {
+            val n = read(chunk)
+            if (n < 0) return out.toByteArray()
+            if (out.size() + n > max) return null
+            out.write(chunk, 0, n)
         }
     }
 

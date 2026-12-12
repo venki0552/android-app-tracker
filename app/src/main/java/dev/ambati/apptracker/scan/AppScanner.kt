@@ -10,6 +10,7 @@ import dev.ambati.apptracker.data.ScanCache
 import dev.ambati.apptracker.model.AppReport
 import dev.ambati.apptracker.model.PermissionEntry
 import dev.ambati.apptracker.model.ScanResult
+import java.security.MessageDigest
 
 /**
  * Builds an [AppReport] for every installed app.
@@ -25,6 +26,7 @@ class AppScanner(private val context: Context, private val cache: ScanCache) {
 
     private val pm: PackageManager = context.packageManager
     private val dangerousCache = HashMap<String, Boolean>()
+    private val verifiedStores = HashMap<String, Boolean>()
     private val dexScanner by lazy {
         val json = context.assets.open("exodus_trackers.json").bufferedReader().use { it.readText() }
         DexScanner(ExodusMatcher.fromJson(json))
@@ -39,6 +41,7 @@ class AppScanner(private val context: Context, private val cache: ScanCache) {
 
     fun scanAll(): ScanResult {
         special = SpecialAccessReader(context)
+        verifiedStores.clear() // a store can be installed or removed between scans
         lastApkReads = 0
         val installed = installedPackages(0)
         installedNames = installed.map { it.packageName }.toHashSet()
@@ -67,7 +70,8 @@ class AppScanner(private val context: Context, private val cache: ScanCache) {
         val app = info.applicationInfo ?: return null
         val apks = listOfNotNull(app.sourceDir) + app.splitSourceDirs.orEmpty()
         val r = dexScanner.scanApk(apks)
-        cache.setCodeTrackers(pkg, info.lastUpdateTime, r.trackers)
+        // Keep what was found, together with what could not be read, so the report says "incomplete".
+        cache.setCodeTrackers(pkg, info.lastUpdateTime, r.trackers, r.error)
         return r
     }
 
@@ -123,6 +127,8 @@ class AppScanner(private val context: Context, private val cache: ScanCache) {
                 queries = cached.queries,
                 trackers = trackers,
                 queriedInstalledCount = cached.queries.packages.count { it in installedNames },
+                installerVerified = isVerifiedStore(installer),
+                codeScanError = cached.codeScanError,
             )
         )
 
@@ -146,6 +152,7 @@ class AppScanner(private val context: Context, private val cache: ScanCache) {
             trackers = trackers,
             codeScanned = codeScanned,
             concerns = concerns,
+            codeScanError = cached.codeScanError,
         )
     }
 
@@ -179,6 +186,35 @@ class AppScanner(private val context: Context, private val cache: ScanCache) {
             false
         }
     }
+
+    /**
+     * True when [installer] is a pre-installed app, or is signed with a store key we know.
+     * The package name alone is not proof: any app can be named "org.fdroid.fdroid".
+     */
+    private fun isVerifiedStore(installer: String?): Boolean {
+        if (installer == null) return false
+        return verifiedStores.getOrPut(installer) {
+            try {
+                val app = packageInfo(installer, 0).applicationInfo
+                when {
+                    app == null -> false
+                    app.flags and ApplicationInfo.FLAG_SYSTEM != 0 -> true
+                    else -> KnownStores.certificatesFor(installer).any { signedWith(installer, it) }
+                }
+            } catch (_: Exception) {
+                false // not installed any more, or not visible: can't be confirmed
+            }
+        }
+    }
+
+    private fun signedWith(pkg: String, sha256: ByteArray): Boolean =
+        if (Build.VERSION.SDK_INT >= 28) {
+            pm.hasSigningCertificate(pkg, sha256, PackageManager.CERT_INPUT_SHA256)
+        } else {
+            @Suppress("DEPRECATION", "PackageManagerGetSignatures")
+            val signatures = pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES).signatures.orEmpty()
+            signatures.any { MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).contentEquals(sha256) }
+        }
 
     private fun installerOf(pkg: String): String? = try {
         if (Build.VERSION.SDK_INT >= 30) {

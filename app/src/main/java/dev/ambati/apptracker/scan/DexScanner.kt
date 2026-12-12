@@ -14,56 +14,73 @@ import java.util.zip.ZipFile
  *
  * Only class *names* are read; no code is executed or decompiled.
  */
-class DexScanner(private val matcher: ExodusMatcher) {
+class DexScanner(private val matcher: ExodusMatcher, private val maxDexBytes: Long = MAX_DEX_BYTES) {
 
+    /**
+     * [error] is null only when every DEX file was read in full. Otherwise it says what could
+     * not be read, and [trackers] holds what was found in the rest: the list may be incomplete.
+     */
     data class Result(val trackers: List<TrackerSdk>, val classCount: Int, val error: String? = null)
 
     fun scanApk(apkPaths: List<String>): Result {
         val found = LinkedHashMap<String, TrackerSdk>()
         var classes = 0
-        var error: String? = null
+        val problems = mutableListOf<String>()
         for (path in apkPaths) {
             try {
                 ZipFile(path).use { zip ->
                     val dexEntries = zip.entries().asSequence()
                         .filter { DEX_NAME.matches(it.name) }
                         .toList()
+                    // Each DEX file is read on its own, so one bad file can't hide the others.
                     for (entry in dexEntries) {
-                        if (entry.size > MAX_DEX_BYTES) continue
-                        val bytes = zip.getInputStream(entry).use { it.readFully(entry.size) }
-                        classes += forEachClassName(bytes) { name ->
-                            matcher.match(name)?.let { t -> found.putIfAbsent(t.name, t) }
+                        if (entry.size !in 1..maxDexBytes) {
+                            problems += entry.name + if (entry.size > maxDexBytes) " is too large to scan" else " is empty"
+                            continue
+                        }
+                        try {
+                            val bytes = zip.getInputStream(entry).use { it.readFully(entry.size.toInt()) }
+                            var malformed = 0
+                            classes += forEachClassName(bytes, onMalformed = { malformed++ }) { name ->
+                                matcher.match(name)?.let { t -> found.putIfAbsent(t.name, t) }
+                            }
+                            if (malformed > 0) problems += "${entry.name} has unreadable class entries"
+                        } catch (e: Exception) {
+                            problems += "${entry.name} could not be read (${e.javaClass.simpleName})"
                         }
                     }
                 }
             } catch (e: Exception) {
-                error = e.javaClass.simpleName
+                problems += "APK could not be opened (${e.javaClass.simpleName})"
             }
         }
+        val error = if (problems.isEmpty()) null else problems.take(3).joinToString("; ")
         return Result(found.values.sortedBy { it.name.lowercase() }, classes, error)
     }
 
-    private fun InputStream.readFully(size: Long): ByteArray =
-        if (size in 1..Int.MAX_VALUE.toLong()) {
-            val out = ByteArray(size.toInt())
-            var off = 0
-            while (off < out.size) {
-                val n = read(out, off, out.size - off)
-                if (n < 0) break
-                off += n
-            }
-            out
-        } else readBytes()
+    private fun InputStream.readFully(size: Int): ByteArray {
+        val out = ByteArray(size)
+        var off = 0
+        while (off < out.size) {
+            val n = read(out, off, out.size - off)
+            if (n < 0) break
+            off += n
+        }
+        return out
+    }
 
     companion object {
         private val DEX_NAME = Regex("classes\\d*\\.dex")
         private const val MAX_DEX_BYTES = 96L * 1024 * 1024
+        private const val CLASS_DEF_BYTES = 32
 
         /**
          * Calls [onClass] with the dotted name of every class defined in a DEX file.
-         * Returns how many classes were visited. DEX format: source.android.com/docs/core/runtime/dex-format
+         * Returns how many classes were visited. A class entry that points outside the file
+         * is skipped and reported through [onMalformed]; the entries after it are still read.
+         * DEX format: source.android.com/docs/core/runtime/dex-format
          */
-        fun forEachClassName(dex: ByteArray, onClass: (String) -> Unit): Int {
+        fun forEachClassName(dex: ByteArray, onMalformed: () -> Unit = {}, onClass: (String) -> Unit): Int {
             if (dex.size < 0x70 || dex[0] != 'd'.code.toByte() || dex[1] != 'e'.code.toByte() || dex[2] != 'x'.code.toByte()) {
                 return 0
             }
@@ -75,27 +92,38 @@ class DexScanner(private val matcher: ExodusMatcher) {
             val classDefsOff = b.getInt(0x64)
             if (classDefsSize <= 0 || classDefsOff <= 0) return 0
 
+            // The class table can't hold more entries than fit in the file.
+            val fits = ((dex.size.toLong() - classDefsOff) / CLASS_DEF_BYTES).coerceIn(0L, classDefsSize.toLong()).toInt()
+            if (fits < classDefsSize) onMalformed()
+
             var count = 0
             val sb = StringBuilder(96)
-            for (i in 0 until classDefsSize) {
-                val classIdx = b.getInt(classDefsOff + i * 32)
-                if (classIdx !in 0 until typeIdsSize) continue
-                val descriptorIdx = b.getInt(typeIdsOff + classIdx * 4)
-                var p = b.getInt(stringIdsOff + descriptorIdx * 4)
-                // skip uleb128 utf16 length
-                while (dex[p].toInt() and 0x80 != 0) p++
-                p++
-                if (dex[p] != 'L'.code.toByte()) continue
-                p++
-                sb.setLength(0)
-                while (p < dex.size) {
-                    val c = dex[p].toInt() and 0xFF
-                    if (c == 0 || c == ';'.code) break
-                    sb.append(if (c == '/'.code) '.' else c.toChar())
+            for (i in 0 until fits) {
+                try {
+                    val classIdx = b.getInt(classDefsOff + i * CLASS_DEF_BYTES)
+                    if (classIdx !in 0 until typeIdsSize) {
+                        onMalformed()
+                        continue
+                    }
+                    val descriptorIdx = b.getInt(typeIdsOff + classIdx * 4)
+                    var p = b.getInt(stringIdsOff + descriptorIdx * 4)
+                    // skip uleb128 utf16 length
+                    while (dex[p].toInt() and 0x80 != 0) p++
                     p++
+                    if (dex[p] != 'L'.code.toByte()) continue
+                    p++
+                    sb.setLength(0)
+                    while (p < dex.size) {
+                        val c = dex[p].toInt() and 0xFF
+                        if (c == 0 || c == ';'.code) break
+                        sb.append(if (c == '/'.code) '.' else c.toChar())
+                        p++
+                    }
+                    onClass(sb.toString())
+                    count++
+                } catch (_: IndexOutOfBoundsException) {
+                    onMalformed()
                 }
-                onClass(sb.toString())
-                count++
             }
             return count
         }

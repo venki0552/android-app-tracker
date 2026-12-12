@@ -30,6 +30,13 @@ object RiskEngine {
         val trackers: List<TrackerSdk>,
         /** How many of the queried packages are installed on this phone. */
         val queriedInstalledCount: Int,
+        /**
+         * True when the installing app was confirmed to be a real store: it is pre-installed,
+         * or signed with a store key we know. Its package name alone proves nothing.
+         */
+        val installerVerified: Boolean,
+        /** What the code scan could not read, or null when it read everything (or hasn't run). */
+        val codeScanError: String?,
     )
 
     fun evaluate(i: Input): List<Concern> {
@@ -101,11 +108,17 @@ object RiskEngine {
         }
 
         // 4. Install source & age of the app's rules
-        if (!i.isSystem && (i.installer == null || i.installer !in TRUSTED_STORES)) {
+        val storeName = i.installer != null && i.installer in TRUSTED_STORES
+        if (!i.isSystem && !(storeName && i.installerVerified)) {
+            val source = when {
+                i.installer == null -> "Installed by an unknown source (sideloaded / adb)."
+                storeName -> "Installed by ${i.installer}, which has an app store's name but could not be confirmed as the real one."
+                else -> "Installed by ${i.installer}."
+            }
             out += Concern(
                 Severity.MEDIUM,
                 "Not installed from an app store",
-                "Installed by ${i.installer ?: "an unknown source (sideloaded / adb)"}. Store-installed apps get malware scanning; this one may not have.",
+                "$source Store-installed apps get malware scanning; this one may not have.",
             )
         }
         if (!i.isSystem && i.targetSdk in 1..22) {
@@ -126,11 +139,25 @@ object RiskEngine {
                 if (n == 0) null else "$n ${CATEGORY_WORD[c] ?: c.lowercase()}"
             }
             val sensitive = tracking.any { t -> t.categories.any { it == "Location" || it == "Identification" || it == "Profiling" } }
+            // Count and name every tracker on the list, so this matches the tracker section
+            // of the same page. Only the tracking ones above decide whether to raise it and how high.
+            val all = i.trackers
+            val other = all.size - tracking.size
+            val parts = if (other > 0) byCat + "$other other" else byCat
             out += Concern(
                 if (tracking.size >= 5 || sensitive) Severity.MEDIUM else Severity.LOW,
-                "${tracking.size} tracker${if (tracking.size > 1) "s" else ""} in this app",
-                byCat.joinToString(", ") + ". " + tracking.take(6).joinToString(", ") { it.name } +
-                    if (tracking.size > 6) " +${tracking.size - 6} more" else "",
+                "${all.size} tracker${if (all.size > 1) "s" else ""} in this app",
+                parts.joinToString(", ") + ". " + all.take(6).joinToString(", ") { it.name } +
+                    if (all.size > 6) " +${all.size - 6} more" else "",
+            )
+        }
+
+        // 6. Code the scanner could not read: say so, instead of showing a list that looks complete
+        if (i.codeScanError != null) {
+            out += Concern(
+                Severity.LOW,
+                "Code scan incomplete",
+                "Part of this app's code could not be read (${i.codeScanError}), so its tracker list may be missing some.",
             )
         }
 

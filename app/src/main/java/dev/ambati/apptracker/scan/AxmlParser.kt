@@ -70,11 +70,13 @@ class AxmlParser(bytes: ByteArray) {
             val attrName = ANDROID_ATTR_IDS[resId] ?: str(nameIdx)
             if (attrName.isEmpty()) continue
 
+            // Android resolves an attribute from its typed value. The raw value is only the
+            // original source text, so a crafted manifest can make it say something else.
             val value = when {
-                rawValue != -1 -> str(rawValue)
                 dataType == TYPE_STRING -> str(data)
                 dataType == TYPE_INT_BOOLEAN -> (data != 0).toString()
                 dataType == TYPE_REFERENCE -> "@0x" + Integer.toHexString(data)
+                rawValue != -1 -> str(rawValue)
                 else -> data.toString()
             }
             attrs[attrName] = value
@@ -116,6 +118,7 @@ class AxmlParser(bytes: ByteArray) {
             len = b0
             p += 1
         }
+        requireInBuffer(p, len.toLong())
         val bytes = ByteArray(len)
         for (k in 0 until len) bytes[k] = buf.get(p + k)
         return String(bytes, Charsets.UTF_8)
@@ -132,8 +135,16 @@ class AxmlParser(bytes: ByteArray) {
             len = u0
             p += 2
         }
+        requireInBuffer(p, len.toLong() * 2)
         val chars = CharArray(len) { buf.getChar(p + it * 2) }
         return String(chars)
+    }
+
+    /** A string can't be longer than the file it is in. Checked before any memory is allocated. */
+    private fun requireInBuffer(start: Int, byteLength: Long) {
+        if (start < 0 || byteLength < 0 || start + byteLength > buf.limit()) {
+            throw IllegalArgumentException("string runs past the end of the file")
+        }
     }
 
     companion object {

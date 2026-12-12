@@ -151,6 +151,8 @@ fun DetailScreen(
             section("Trackers in this app (${report.trackers.size})")
             item {
                 val note = when {
+                    report.codeScanError != null ->
+                        "Code scan incomplete: ${report.codeScanError}. Some trackers may be missing from this list."
                     report.codeScanned -> "Found in the app's code using the Exodus Privacy tracker list."
                     report.isSystem -> "Pre-installed app: code scan skipped. Showing SDKs declared in its manifest."
                     else -> "Code scan pending (runs while App Tracker is open). Showing SDKs declared in its manifest."

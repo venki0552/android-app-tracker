@@ -16,6 +16,12 @@ working as intended.
 ## Design notes
 - No `INTERNET` permission, no exported components except the launcher activity and a
   receiver for system broadcasts (it ignores any other action).
-- Both parsers treat APK contents as untrusted: malformed input stops the parse for that
-  app (errors are caught and shown as "couldn't read"), and DEX files over 96 MB are skipped.
-  Hardening with explicit bounds checks and fuzz tests is welcome.
+- Both parsers treat APK contents as untrusted. A string or class entry that points outside
+  its file is skipped and the rest is still read; manifests over 16 MB and DEX files over
+  96 MB are not loaded. Anything that could not be read is shown on the app's page
+  ("Couldn't read manifest", "Code scan incomplete") instead of being passed over.
+- Manifest attributes are read from their typed value, as Android does, so a decoy raw value
+  can't hide what an app checks for.
+- An installer is treated as an app store only if it is pre-installed or signed with a known
+  store key. Its package name alone is not trusted.
+- Fuzz tests for both parsers are welcome.

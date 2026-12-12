@@ -43,7 +43,10 @@ object SampleData {
     ): AppReport {
         val sdks = trackers.map { TrackerSdk(it, CATS[it] ?: listOf("Analytics")) }
         val concerns = RiskEngine.evaluate(
-            RiskEngine.Input(isSystem, installer, target, permissions, qap, special, queries, sdks, installedHere)
+            RiskEngine.Input(
+                isSystem, installer, target, permissions, qap, special, queries, sdks, installedHere,
+                installerVerified = installer != null, codeScanError = null,
+            )
         )
         return AppReport(
             pkg, label, "4.12.0", 412, NOW - installedDaysAgo * DAY, NOW - 2 * DAY, installer,

@@ -132,6 +132,8 @@ data class AppReport(
     /** false until the app's code (DEX) has been scanned; trackers then come from the manifest only. */
     val codeScanned: Boolean,
     val concerns: List<Concern>,
+    /** What the code scan could not read, so [trackers] may be incomplete; null when it read everything. */
+    val codeScanError: String? = null,
 ) {
     val grantedDangerous: List<PermissionEntry> get() = permissions.filter { it.dangerous && it.granted }
     val score: Int get() = concerns.sumOf { it.severity.weight }

@@ -16,10 +16,12 @@ class RiskEngineTest {
     private fun input(
         perms: List<String> = emptyList(), installer: String? = "com.android.vending", isSystem: Boolean = false,
         special: Set<SpecialAccess> = emptySet(), queried: Int = 0, trackers: List<TrackerSdk> = emptyList(),
+        installerVerified: Boolean = true, codeScanError: String? = null,
     ) = RiskEngine.Input(
         isSystem, installer, 35,
         perms.map { PermissionEntry(it, it, granted = true, dangerous = true) },
         false, special, ManifestQueries(packages = List(queried) { "com.example.app$it" }), trackers, 0,
+        installerVerified = installerVerified, codeScanError = codeScanError,
     )
 
     private fun titles(i: RiskEngine.Input) = RiskEngine.evaluate(i).map { it.title }
@@ -53,12 +55,50 @@ class RiskEngineTest {
         assertTrue(!titles(input(installer = "org.fdroid.fdroid")).contains("Not installed from an app store"))
     }
 
+    /** Any app can call itself "org.fdroid.fdroid". The name only counts when the store is confirmed. */
+    @Test
+    fun storeNameAloneIsNotTrusted() {
+        val c = RiskEngine.evaluate(input(installer = "org.fdroid.fdroid", installerVerified = false))
+            .firstOrNull { it.title == "Not installed from an app store" }
+        assertTrue("an unconfirmed store must be flagged", c != null)
+        assertTrue(c!!.detail, c.detail.contains("could not be confirmed"))
+    }
+
+    @Test
+    fun incompleteCodeScanIsShownAsAConcern() {
+        val c = RiskEngine.evaluate(input(codeScanError = "classes2.dex is too large to scan"))
+            .firstOrNull { it.title == "Code scan incomplete" }
+        assertTrue("an incomplete scan must be visible", c != null)
+        assertTrue(c!!.detail, c.detail.contains("classes2.dex is too large to scan"))
+        assertEquals(null, RiskEngine.evaluate(input()).firstOrNull { it.title == "Code scan incomplete" })
+    }
+
+    @Test
+    fun knownStoreCertificatesAreSha256Digests() {
+        assertEquals(listOf(32), KnownStores.certificatesFor("org.fdroid.fdroid").map { it.size })
+        assertEquals(0x43.toByte(), KnownStores.certificatesFor("org.fdroid.fdroid").first()[0])
+        assertTrue(KnownStores.certificatesFor("com.example.fake.store").isEmpty())
+    }
+
     @Test
     fun trackerSeverityDependsOnCategory() {
         fun sev(vararg t: TrackerSdk) = RiskEngine.evaluate(input(trackers = t.toList())).firstOrNull { it.title.contains("tracker") }?.severity
         assertEquals(Severity.LOW, sev(TrackerSdk("Amplitude", listOf("Analytics"))))
         assertEquals(Severity.MEDIUM, sev(TrackerSdk("Pilgrim by Foursquare", listOf("Location"))))
         assertEquals(null, sev(TrackerSdk("Sentry", listOf("Crash reporting"))))
+    }
+
+    /** The concern must show the same number as the tracker list on the same page. */
+    @Test
+    fun trackerConcernCountsEveryTrackerOnTheList() {
+        val c = RiskEngine.evaluate(input(trackers = listOf(
+            TrackerSdk("AppsFlyer", listOf("Analytics")),
+            TrackerSdk("Facebook Share", emptyList()),
+            TrackerSdk("Sentry", listOf("Crash reporting")),
+        ))).first { it.title.contains("tracker") }
+        assertEquals("3 trackers in this app", c.title)
+        assertTrue(c.detail, c.detail.startsWith("1 analytics, 2 other."))
+        assertTrue(c.detail, c.detail.contains("Facebook Share"))
     }
 
     @Test

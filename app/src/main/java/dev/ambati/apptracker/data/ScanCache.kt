@@ -22,6 +22,8 @@ class ScanCache(context: Context) {
         val manifestTrackers: List<TrackerSdk>,
         /** null = code not scanned yet. */
         val codeTrackers: List<TrackerSdk>?,
+        /** What the code scan could not read; null when it read everything. */
+        val codeScanError: String? = null,
     )
 
     private val file = File(context.filesDir, "scan_cache.json")
@@ -37,10 +39,10 @@ class ScanCache(context: Context) {
     }
 
     @Synchronized
-    fun setCodeTrackers(pkg: String, lastUpdate: Long, trackers: List<TrackerSdk>) {
+    fun setCodeTrackers(pkg: String, lastUpdate: Long, trackers: List<TrackerSdk>, error: String?) {
         val e = map[pkg] ?: return
         if (e.lastUpdate != lastUpdate) return
-        map[pkg] = e.copy(codeTrackers = trackers); dirty = true
+        map[pkg] = e.copy(codeTrackers = trackers, codeScanError = error); dirty = true
     }
 
     /** Drop uninstalled apps and write to disk if anything changed. */
@@ -78,6 +80,7 @@ class ScanCache(context: Context) {
         })
         .put("mt", trackersJson(manifestTrackers))
         .put("ct", codeTrackers?.let { trackersJson(it) } ?: JSONObject.NULL)
+        .put("cerr", codeScanError ?: JSONObject.NULL)
 
     private fun trackersJson(list: List<TrackerSdk>) = JSONArray().apply {
         list.forEach { put(JSONObject().put("n", it.name).put("c", JSONArray(it.categories))) }
@@ -101,6 +104,7 @@ class ScanCache(context: Context) {
             queries = queries,
             manifestTrackers = optJSONArray("mt").trackers(),
             codeTrackers = if (isNull("ct")) null else optJSONArray("ct").trackers(),
+            codeScanError = if (isNull("cerr")) null else optString("cerr"),
         )
     }
 

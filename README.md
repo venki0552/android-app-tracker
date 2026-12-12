@@ -36,17 +36,50 @@ Android doesn't answer that anywhere, so I built an app that does. Running it on
 
 ## Example: TikTok
 
+Screenshots from my own phone (Galaxy S23, Android 17), taken with release v0.2.0. This is the page App Tracker shows for TikTok 48.1.4, installed from the Play Store, in December 2026.
+
 <p>
-<img src="docs/images/tiktok-overview.png" alt="TikTok analysis: verdict and concerns" width="300">
-&nbsp;
-<img src="docs/images/tiktok-app-checks.png" alt="TikTok analysis: apps it checks for and trackers" width="300">
+<img src="docs/images/tiktok-overview.png" alt="TikTok analysis: verdict and the three concerns" width="260">
+<img src="docs/images/tiktok-app-checks.png" alt="Apps TikTok checks for: banking and payments, social and messaging, games, and the start of the other apps" width="260">
+<img src="docs/images/tiktok-app-checks-2.png" alt="Apps TikTok checks for, continued: browsers, messaging and music apps" width="260">
+</p>
+<p>
+<img src="docs/images/tiktok-app-checks-3.png" alt="Apps TikTok checks for, end of the list: WebView builds, phone-maker security apps and Spotify" width="260">
+<img src="docs/images/tiktok-app-types.png" alt="The 26 kinds of app TikTok looks for" width="260">
+<img src="docs/images/tiktok-trackers.png" alt="Trackers found in TikTok's code" width="260">
 </p>
 
-What App Tracker found in TikTok 48.1.4 on my phone (Play Store install, Dec 2026):
+What it found:
 
 - **It can see every app with a home-screen icon.** Its manifest queries the launcher intent, which reveals the whole app list without the restricted `QUERY_ALL_PACKAGES` permission.
-- **It checks for 96 specific apps**, including Venmo, PayPal and WhatsApp Business, plus 26 kinds of app (intent queries). 11 of those 96 were installed on my phone.
-- **It contains 6 trackers** found in its code: AppsFlyer, Facebook Analytics, Facebook Login, Google Firebase Analytics, IAB Open Measurement and Pangle (2 advertising, 2 identification, 3 analytics; some count in more than one).
+- **It checks for 96 specific apps by name.** 11 of them were installed on my phone, so TikTok can know that.
+  - Banking and payments (2): Venmo and PayPal.
+  - Social and messaging (14): WhatsApp, WhatsApp Business, Telegram, Snapchat, X, Reddit, Messenger, Instagram, Facebook, Discord, Pinterest and YouTube, plus two TikTok builds.
+  - Other (79): browsers (Chrome, Firefox, Samsung Browser), music apps (Spotify, Apple Music, Amazon Music, Deezer, SoundCloud, YouTube Music), more messengers (LINE, KakaoTalk, Viber, Zalo, VK), carrier and pre-install apps, and phone-maker security centres (ColorOS, MIUI, Meizu).
+- **It looks for 26 kinds of app** (intent queries), such as anything that can open a link, share a file, take a photo or dial a number.
+- **It contains 7 SDKs from the Exodus Privacy tracker list:** AppsFlyer, Facebook Analytics, Facebook Login, Facebook Share, Google Firebase Analytics, IAB Open Measurement and Pangle. Six of them fall into an advertising, identification or analytics category, which is what the "6 trackers" concern counts.
+
+Many of these entries are ordinary integrations, such as sharing a video to another app or signing in with it. The point is that Android Settings never shows you this list.
+
+<details>
+<summary><b>All 96 apps TikTok checks for, as text</b> (✓ = installed on my phone)</summary>
+
+**Banking & payments (2)**  
+`com.venmo`, `com.paypal.android.p2pmobile`
+
+**Social & messaging (14)**  
+`org.telegram.messenger` ✓, `com.zhiliaoapp.musically` ✓, `com.google.android.youtube` ✓, `com.whatsapp`, `com.snapchat.android`, `com.twitter.android`, `com.reddit.frontpage`, `com.facebook.orca`, `com.instagram.android`, `com.facebook.katana`, `com.ss.android.ugc.trill`, `com.discord`, `com.pinterest`, `com.whatsapp.w4b`
+
+**Games (1)**  
+`com.coloros.gamespace`
+
+**Other (79)**  
+`com.google.ar.core` ✓, `com.sec.android.app.sbrowser` ✓, `com.android.chrome` ✓, `com.google.android.apps.youtube.music` ✓, `com.android.vending` ✓, `com.samsung.android.mapsagent` ✓, `com.google.android.webview` ✓, `com.google.android.apps.maps` ✓, `com.zhiliao.musically.livewallpaper`, `com.sprint.w.installer`, `org.mozilla.firefox`, `com.dti.tracfone`, `com.moonvideo.android.resso`, `com.twitter.android.beta`, `projekt.substratum`, `com.vkontakte.android`, `com.facebook.mlite`, `com.LogiaGroup.LogiaDeck`, `com.nhn.android.band`, `com.kakao.story`, `com.nhn.android.blog`, `com.zing.zalo`, `com.dti.cricket`, `jp.naver.line.android`, `com.imgur.mobile`, `com.viber.voip`, `com.facebook.lite`, `com.kakao.talk`, `com.nhn.android.navercafe`, `com.ironsrc.aura.tmo`, `com.chrome.beta`, `com.chrome.dev`, `com.ironsrc.aura.appmanager.tmo`, `com.zhiliaoapp.musically.go`, `com.ss.android.lark`, `com.tiktok.android.music`, `com.ss.android.ugc.now`, `com.ss.android.ugc.spark`, `com.ticketmaster.mobile.android.na`, `com.apple.android.music`, `com.amazon.mp3`, `com.iloen.melon`, `deezer.android.app`, `com.soundcloud.android`, `com.anghami`, `com.sprint.ce.updater`, `com.ss.android.ttmd.video`, `com.tokopedia.tkpd`, `com.ttshopapp.shop`, `com.nc.tiktok.usmain`, `com.tiktok.lite.go`, `com.tmobile.dm.cm`, `com.tiktok.manager`, `com.google.android.webview.beta`, `com.google.android.webview.dev`, `com.google.android.webview.canary`, `com.google.android.webview.debug`, `com.android.webview`, `com.coloros.ocs.opencapabilityservice`, `com.oplus.ocs`, `com.coloros.karaoke`, `com.bairenkeji.icaller`, `com.coloros.safecenter`, `com.yulong.android.security`, `com.meizu.safe.security.SHOW_APPSEC`, `com.miui.securitycenter`, `com.sonymobile.cta`, `com.bd.nproject`, `com.google.android.engage.verifyapp`, `com.google.android.gms.policy_cast_dynamite`, `com.oplus.cosa`, `com.kakao.talk.alpha`, `com.kakao.talk.sandbox`, `com.kakao.onetalk`, `com.google.android.aicore`, `com.spotify.music`, `com.spotify.music.debug`, `com.spotify.music.canary`, `com.spotify.music.partners`
+
+**App types it looks for (26 intent queries)**  
+`VIEW · scheme: * · host: *`, `MAIN`, `com.vkontakte.android.action.SDK_AUTH`, `SENDTO · scheme: *`, `DIAL · scheme: tel`, `android.support.customtabs.action.CustomTabsService`, `SEND · type: */*`, `SEND_MULTIPLE · type: */*`, `INSERT · type: vnd.android.cursor.item/event`, `PICK · type: */*`, `SEND · type: text/plain`, `SEND · type: image/*`, `SEND · type: video/*`, `android.settings.CHANNEL_NOTIFICATION_SETTINGS`, `android.settings.APP_NOTIFICATION_SETTINGS`, `android.media.action.IMAGE_CAPTURE`, `VIEW · scheme: http`, `VIEW · scheme: https`, `VIEW · cat: BROWSABLE · scheme: https`, `GET_CONTENT`, `OPEN_DOCUMENT`, `com.android.vending.billing.InAppBillingService.BIND`, `com.google.android.apps.play.billingtestcompanion.BillingOverrideService.BIND`, `com.appsflyer.referrer.INSTALL_PROVIDER`, `com.google.android.play.core.install.BIND_INSTALL_SERVICE`, `com.spotify.sso.action.START_AUTH_FLOW · type: text/plain`
+
+</details>
 
 <sub>These findings come from one app version on one device. Manifests differ by version and region. A `<queries>` entry shows what an app **can** detect, not what it does with the answer, which can't be seen from the APK. TikTok is a trademark of its owner; it appears here only as an analysed app.</sub>
 

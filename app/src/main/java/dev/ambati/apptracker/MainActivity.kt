@@ -114,6 +114,7 @@ private fun Root(vm: MainViewModel) {
             watchedBy = r.watchedBy[report.packageName].orEmpty(),
             onBack = { selected = backStack.removeLastOrNull() },
             onOpenApp = open,
+            onAcknowledge = { titles, ok -> vm.setAcknowledged(report.packageName, titles, ok) },
         )
     } else {
         HomeScreen(

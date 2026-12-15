@@ -30,6 +30,11 @@ class TrackerRepository private constructor(context: Context) {
     private val changes = ChangeTracker(appContext)
     private val mutex = Mutex()
 
+    /** Concerns the user marked "I'm OK with this". Loaded on first use, off the main thread. */
+    private val acks by lazy { AckStore(File(appContext.filesDir, "acknowledged.json")) }
+    private val publishLock = Any()
+    private var latest: ScanResult? = null
+
     private val _result = MutableStateFlow<ScanResult?>(null)
     val result: StateFlow<ScanResult?> = _result.asStateFlow()
 
@@ -60,7 +65,8 @@ class TrackerRepository private constructor(context: Context) {
                     val newEvents = changes.diffAndRecord(current.reports)
                     Log.i(TAG, "phase1 mode=$mode apps=${current.reports.size} apkReads=${scanner.lastApkReads} " +
                         "events=${newEvents.size} ms=${SystemClock.elapsedRealtime() - t0}")
-                    _result.value = current
+                    if (current.reports.isNotEmpty()) acks.retain(current.reports.mapTo(HashSet()) { it.packageName })
+                    publish(current)
                     _events.value = changes.loadEvents()
 
                     val pending = scanner.pendingCodeScan(current)
@@ -80,7 +86,7 @@ class TrackerRepository private constructor(context: Context) {
                                 }
                                 done += chunk.size
                                 current = scanner.rebuild(current, chunk)
-                                _result.value = current
+                                publish(current)
                                 _codeProgress.value = done to todo.size
                             }
                         } finally {
@@ -92,7 +98,7 @@ class TrackerRepository private constructor(context: Context) {
                     Log.i(TAG, "scan complete mode=$mode totalMs=${SystemClock.elapsedRealtime() - t0}")
                     if (isDebuggable) runCatching {
                         // Debug builds only: lets the phone-test script pull a summary with `run-as`.
-                        File(appContext.filesDir, "last_report.md").writeText(ReportBuilder.markdown(current))
+                        File(appContext.filesDir, "last_report.md").writeText(ReportBuilder.markdown(_result.value ?: current))
                     }
                     newEvents
                 }
@@ -100,6 +106,18 @@ class TrackerRepository private constructor(context: Context) {
                 _scanning.value = false
             }
         }
+    }
+
+    /** Every result the UI sees has the user's accepted concerns applied. */
+    private fun publish(r: ScanResult?) = synchronized(publishLock) {
+        latest = r
+        _result.value = r?.withAcknowledged(acks.all())
+    }
+
+    /** Mark concerns of one app as accepted ([ok] = true) or bring them back. Does disk I/O. */
+    fun setAcknowledged(pkg: String, titles: Collection<String>, ok: Boolean) = synchronized(publishLock) {
+        titles.forEach { acks.set(pkg, it, ok) }
+        publish(latest)
     }
 
     private val isDebuggable = appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0

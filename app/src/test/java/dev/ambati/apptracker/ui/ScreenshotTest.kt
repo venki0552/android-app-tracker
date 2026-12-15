@@ -1,5 +1,9 @@
 package dev.ambati.apptracker.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.resources.NightMode
@@ -106,5 +110,48 @@ class ScreenshotTest {
         AppTheme(dark = false, dynamic = false) {
             HomeScreen(data, SampleData.events, scanning = false, onRefresh = {}, onOpenApp = {}, initialTab = 1, now = SampleData.NOW)
         }
+    }
+
+    @Test
+    fun detail_quickloan_full_details_light() = paparazzi.snapshot {
+        AppTheme(dark = false, dynamic = false) {
+            DetailScreen(
+                byPkg.getValue("com.quickloan.pro"), byPkg, emptyList(), onBack = {}, onOpenApp = {},
+                initialDetailsOpen = true,
+                // Start at the "Show full details" button so the picture shows what is behind it.
+                listState = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = 9),
+            )
+        }
+    }
+
+    @Test
+    fun detail_shopnow_some_marked_ok_light() = paparazzi.snapshot {
+        val app = byPkg.getValue("com.shopnow.app")
+        AppTheme(dark = false, dynamic = false) {
+            DetailScreen(
+                app.copy(acknowledged = app.concerns.take(2).map { it.title }.toSet()),
+                byPkg, emptyList(), onBack = {}, onOpenApp = {},
+            )
+        }
+    }
+
+    @Test
+    fun share_card_shopnow() = paparazzi.snapshot {
+        AppTheme(dark = false, dynamic = false) { ShareCardPreview(byPkg.getValue("com.shopnow.app")) }
+    }
+
+    @Test
+    fun share_card_quickloan() = paparazzi.snapshot {
+        AppTheme(dark = false, dynamic = false) { ShareCardPreview(byPkg.getValue("com.quickloan.pro")) }
+    }
+
+    /** The card at the size it has in the share dialog, instead of stretched over the screen. */
+    @androidx.compose.runtime.Composable
+    private fun ShareCardPreview(report: dev.ambati.apptracker.model.AppReport) {
+        androidx.compose.foundation.layout.Box(
+            androidx.compose.ui.Modifier
+                .background(androidx.compose.ui.graphics.Color(0xFFECEFF3))
+                .padding(24.dp)
+        ) { ShareCard(report, androidx.compose.ui.Modifier.width(CARD_WIDTH)) }
     }
 }

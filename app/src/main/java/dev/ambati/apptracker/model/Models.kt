@@ -134,10 +134,19 @@ data class AppReport(
     val concerns: List<Concern>,
     /** What the code scan could not read, so [trackers] may be incomplete; null when it read everything. */
     val codeScanError: String? = null,
+    /** Titles of the concerns the user marked "I'm OK with this" for this app. */
+    val acknowledged: Set<String> = emptySet(),
 ) {
     val grantedDangerous: List<PermissionEntry> get() = permissions.filter { it.dangerous && it.granted }
-    val score: Int get() = concerns.sumOf { it.severity.weight }
-    val topSeverity: Severity? get() = concerns.minByOrNull { it.severity.ordinal }?.severity
+
+    /** Concerns the user has not accepted. Only these count towards the score and the verdict. */
+    val openConcerns: List<Concern> get() = concerns.filter { it.title !in acknowledged }
+
+    /** Concerns the user accepted. Still shown, but they no longer count. */
+    val okConcerns: List<Concern> get() = concerns.filter { it.title in acknowledged }
+
+    val score: Int get() = openConcerns.sumOf { it.severity.weight }
+    val topSeverity: Severity? get() = openConcerns.minByOrNull { it.severity.ordinal }?.severity
 }
 
 data class ChangeEvent(

@@ -88,11 +88,13 @@ Many of these entries are ordinary integrations, such as sharing a video to anot
 | Screen | What it answers |
 |---|---|
 | **Apps** | Every app sorted by risk score, with a one-line summary ("sees all apps · 12 permissions · 6 trackers") |
-| **App page** | A verdict, plain-language concerns, the apps it checks for grouped by category (banking, crypto, loans, dating, health, religion, remote access, root tools) with ✓ for ones on your phone, its trackers, special access with a shortcut to the setting, and all permissions |
+| **App page** | The short version first: a verdict, an "In short" card with one line each for the apps it can see, the apps it checks for, its trackers, its sensitive permissions and special access, then the top concerns. **Show full details** opens everything behind those numbers: the apps it checks for grouped by category (banking, crypto, loans, dating, health, religion, remote access, root tools) with ✓ for ones on your phone, its trackers, special access with a shortcut to the setting, and all permissions |
+| **I'm OK with this** | Mark a concern you already know about and accept (your camera app using the camera). It stops counting towards that app's risk score and moves to "Marked OK by you", with Undo. It comes back by itself if the fact behind it changes |
+| **Share an app** | A picture of what one app can see, made for posting. It only has facts about the app, nothing about your phone |
 | **Access** | Who can do what right now, across all apps: SMS, notification access, accessibility, background location, microphone, camera, contacts, photos, all files, usage access and more |
 | **Watching** | The reverse view: which apps check whether *you* have WhatsApp, your bank, and so on |
 | **Changes** | Log and notifications for new installs, updates, newly granted permissions, special access switched on, and changed `<queries>` lists |
-| **Share** | A Markdown report handed to Android's share sheet. Nothing is uploaded |
+| **Share report** | A Markdown report of the whole phone, handed to Android's share sheet. Nothing is uploaded |
 
 <p>
 <img src="docs/images/apps.png" alt="Apps list" width="220">
@@ -158,7 +160,7 @@ No internet permission, no account, no analytics, and backups are disabled. See 
 ## Testing
 
 ```
-./gradlew testDebugUnitTest      # 43 tests: manifest parser, DEX scanner, risk rules, report, crafted-APK hardening, 12 screenshot tests
+./gradlew testDebugUnitTest      # 63 tests: manifest parser, DEX scanner, risk rules, app summary, accepted concerns, report, crafted-APK hardening, 16 screenshot tests
 ./gradlew recordPaparazziDebug   # re-render UI screenshots
 ./phone-test.sh                  # real phone over USB: install, walk every screen, save screenshots + timings
 ```

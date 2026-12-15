@@ -226,7 +226,7 @@ private fun AppsTab(
     val list = remember(result, query, hideSystem, concernsOnly, quick) {
         result.reports
             .filter { !hideSystem || !it.isSystem }
-            .filter { !concernsOnly || it.concerns.any { c -> c.severity != Severity.LOW } }
+            .filter { !concernsOnly || it.openConcerns.any { c -> c.severity != Severity.LOW } }
             .filter { quick == null || quick.matches(it) }
             .filter { query.isBlank() || it.label.contains(query, true) || it.packageName.contains(query, true) }
     }
@@ -284,8 +284,8 @@ private fun AppRow(r: AppReport, onClick: () -> Unit) {
             )
         }
         Spacer(Modifier.width(8.dp))
-        val high = r.concerns.count { it.severity == Severity.HIGH }
-        val med = r.concerns.count { it.severity == Severity.MEDIUM }
+        val high = r.openConcerns.count { it.severity == Severity.HIGH }
+        val med = r.openConcerns.count { it.severity == Severity.MEDIUM }
         when {
             high > 0 -> Pill("$high high", Severity.HIGH.color())
             med > 0 -> Pill("$med medium", Severity.MEDIUM.color())

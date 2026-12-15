@@ -47,19 +47,23 @@ fun Severity.color(): Color = when (this) {
 
 private val iconCache = LruCache<String, ImageBitmap>(300)
 
-private fun loadIcon(context: Context, pkg: String): ImageBitmap? {
-    iconCache.get(pkg)?.let { return it }
+private fun loadIcon(context: Context, pkg: String, sharp: Boolean): ImageBitmap? {
+    if (!sharp) iconCache.get(pkg)?.let { return it }
+    val px = if (sharp) 256 else 96
     return runCatching {
-        context.packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap()
-    }.getOrNull()?.also { iconCache.put(pkg, it) }
+        context.packageManager.getApplicationIcon(pkg).toBitmap(px, px).asImageBitmap()
+    }.getOrNull()?.also { if (!sharp) iconCache.put(pkg, it) }
 }
 
+/** @param sharp load a larger icon (not cached) for something that is exported as an image. */
 @Composable
-fun AppIcon(pkg: String, size: Dp = 40.dp, label: String? = null) {
+fun AppIcon(pkg: String, size: Dp = 40.dp, label: String? = null, sharp: Boolean = false) {
     val context = LocalContext.current
-    var icon by remember(pkg) { mutableStateOf(iconCache.get(pkg)) }
-    LaunchedEffect(pkg) {
-        if (icon == null) icon = withContext(Dispatchers.IO) { loadIcon(context, pkg) }
+    var icon by remember(pkg, sharp) { mutableStateOf(iconCache.get(pkg)) }
+    LaunchedEffect(pkg, sharp) {
+        if (icon == null || sharp) {
+            withContext(Dispatchers.IO) { loadIcon(context, pkg, sharp) }?.let { icon = it }
+        }
     }
     val bmp = icon
     if (bmp != null) {

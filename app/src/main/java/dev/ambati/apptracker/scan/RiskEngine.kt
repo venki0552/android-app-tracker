@@ -13,6 +13,8 @@ import dev.ambati.apptracker.model.TrackerSdk
  */
 object RiskEngine {
 
+    const val NOT_FROM_A_STORE = "Not installed from an app store"
+
     private const val GOOGLE_PLAY = "com.android.vending"
     private val TRUSTED_STORES = setOf(
         GOOGLE_PLAY, "com.google.android.packageinstaller.store", "com.sec.android.app.samsungapps",
@@ -143,7 +145,7 @@ object RiskEngine {
             }
             out += Concern(
                 Severity.MEDIUM,
-                "Not installed from an app store",
+                NOT_FROM_A_STORE,
                 "$source Store-installed apps get malware scanning; this one may not have.",
             )
         }

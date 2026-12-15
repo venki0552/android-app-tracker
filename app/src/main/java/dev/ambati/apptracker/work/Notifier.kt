@@ -50,7 +50,7 @@ object Notifier {
         val nm = NotificationManagerCompat.from(context)
         for ((i, e) in interesting.take(5).withIndex()) {
             val report = result?.reports?.firstOrNull { it.packageName == e.packageName }
-            val high = report?.concerns?.count { it.severity == Severity.HIGH } ?: 0
+            val high = report?.openConcerns?.count { it.severity == Severity.HIGH } ?: 0
             val title = when (e.type) {
                 ChangeEvent.Type.INSTALLED -> "New app: ${e.label}" + if (high > 0) " — $high high concern(s)" else ""
                 ChangeEvent.Type.PERMISSION_GRANTED -> "${e.label} got a new permission"

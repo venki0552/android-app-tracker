@@ -36,7 +36,7 @@ object ReportBuilder {
         (high + medium).take(maxApps).forEach { a ->
             appendLine("### ${a.label} — ${if (a.topSeverity == Severity.HIGH) "high risk" else "worth a look"} (score ${a.score})")
             appendLine("`${a.packageName}` · source: ${a.installer ?: "unknown"}")
-            a.concerns.filter { it.severity != Severity.LOW }.forEach { c -> appendLine("- ${c.title}: ${c.detail}") }
+            a.openConcerns.filter { it.severity != Severity.LOW }.forEach { c -> appendLine("- ${c.title}: ${c.detail}") }
             appendLine()
         }
         if (high.size + medium.size > maxApps) appendLine("…and ${high.size + medium.size - maxApps} more.\n")

@@ -36,15 +36,18 @@ Android doesn't answer that anywhere, so I built an app that does. Running it on
 
 ## Example: TikTok
 
-Screenshots from my own phone (Galaxy S23, Android 17), taken with version 0.2.1. This is the page App Tracker shows for TikTok 48.1.4, installed from the Play Store, in December 2026.
+Screenshots from my own phone (Galaxy S23, Android 17). This is what App Tracker shows for TikTok 48.1.4, installed from the Play Store, in December 2026. The first two pictures are from version 0.3.0: the short page, and the picture its Share button makes. The lists are from version 0.2.1; they now sit behind **Show full details** and look the same.
 
 <p>
-<img src="docs/images/tiktok-overview.png" alt="TikTok analysis: verdict and the three concerns" width="260">
-<img src="docs/images/tiktok-app-checks.png" alt="Apps TikTok checks for: banking and payments, social and messaging, games, and the start of the other apps" width="260">
-<img src="docs/images/tiktok-app-checks-2.png" alt="Apps TikTok checks for, continued: browsers, messaging and music apps" width="260">
+<img src="docs/images/tiktok-overview.png" alt="TikTok's page: verdict, the In short summary and the three concerns" width="260">
+<img src="docs/images/tiktok-share.png" alt="The share picture for TikTok: can see every app, checks for 96 specific apps, 7 trackers, asks for 12 sensitive permissions" width="260">
 </p>
 <p>
+<img src="docs/images/tiktok-app-checks.png" alt="Apps TikTok checks for: banking and payments, social and messaging, games, and the start of the other apps" width="260">
+<img src="docs/images/tiktok-app-checks-2.png" alt="Apps TikTok checks for, continued: browsers, messaging and music apps" width="260">
 <img src="docs/images/tiktok-app-checks-3.png" alt="Apps TikTok checks for, end of the list: WebView builds, phone-maker security apps and Spotify" width="260">
+</p>
+<p>
 <img src="docs/images/tiktok-app-types.png" alt="The 26 kinds of app TikTok looks for" width="260">
 <img src="docs/images/tiktok-trackers.png" alt="Trackers found in TikTok's code" width="260">
 </p>

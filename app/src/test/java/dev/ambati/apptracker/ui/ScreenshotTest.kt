@@ -129,7 +129,7 @@ class ScreenshotTest {
         val app = byPkg.getValue("com.shopnow.app")
         AppTheme(dark = false, dynamic = false) {
             DetailScreen(
-                app.copy(acknowledged = app.concerns.take(2).map { it.title }.toSet()),
+                app.copy(acknowledged = app.concerns.take(2).map { it.key }.toSet()),
                 byPkg, emptyList(), onBack = {}, onOpenApp = {},
             )
         }

@@ -19,6 +19,10 @@ working as intended.
 - The one content provider is a non-exported `FileProvider` limited to `cache/shared/`, which
   only ever holds the last share picture. Another app can read that file only through the
   one-time grant made when the user picks it in the share sheet.
+- "I'm OK with this" is tied to the concern, its severity and a hash of its facts (the
+  trackers, the apps checked for, the SMS permissions, the installer). An accepted concern
+  is shown and scored again as soon as any of those change, so an app update can't hide
+  something new behind an old approval.
 - The share picture is built without anything specific to the phone: no installed-app
   matches, no grant states, no list of apps that check for the shared one.
 - Both parsers treat APK contents as untrusted. A string or class entry that points outside

@@ -6,6 +6,7 @@ import dev.ambati.apptracker.model.PermissionEntry
 import dev.ambati.apptracker.model.Severity
 import dev.ambati.apptracker.model.SpecialAccess
 import dev.ambati.apptracker.model.TrackerSdk
+import java.security.MessageDigest
 
 /**
  * Turns raw facts into plain-language concerns. Rules are intentionally simple and
@@ -85,6 +86,7 @@ object RiskEngine {
                 },
                 "Can read your SMS (incl. OTPs)",
                 role?.let(::expected) ?: permissionWhy("android.permission.READ_SMS"),
+                facts(smsRead),
             )
         }
         for (p in i.permissions.filter { it.granted && it.name !in SMS_READ }) {
@@ -99,6 +101,7 @@ object RiskEngine {
                 },
                 "Allowed: ${info.friendly}",
                 role?.let(::expected) ?: permissionWhy(p.name),
+                facts(listOf(p.name)),
             )
         }
 
@@ -132,6 +135,8 @@ object RiskEngine {
                 sev,
                 "Checks whether $n specific apps are installed",
                 "It can tell which of these you have (${i.queriedInstalledCount} of them are on this phone).$catText",
+                // The list itself, not how many of them happen to be on this phone today.
+                facts(i.queries.packages),
             )
         }
 
@@ -147,6 +152,7 @@ object RiskEngine {
                 Severity.MEDIUM,
                 NOT_FROM_A_STORE,
                 "$source Store-installed apps get malware scanning; this one may not have.",
+                facts(listOf(i.installer ?: "unknown", "verified=${i.installerVerified}")),
             )
         }
         if (!i.isSystem && i.targetSdk in 1..22) {
@@ -177,6 +183,7 @@ object RiskEngine {
                 "${all.size} tracker${if (all.size > 1) "s" else ""} in this app",
                 parts.joinToString(", ") + ". " + all.take(6).joinToString(", ") { it.name } +
                     if (all.size > 6) " +${all.size - 6} more" else "",
+                facts(all.map { it.name }),
             )
         }
 
@@ -190,6 +197,16 @@ object RiskEngine {
         }
 
         return out.sortedBy { it.severity.ordinal }
+    }
+
+    /**
+     * A short, order-independent hash of the facts a concern stands for. It is part of
+     * [Concern.key], so a concern the user accepted is shown again once these change.
+     */
+    private fun facts(items: Collection<String>): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        items.sorted().forEach { digest.update(it.toByteArray()); digest.update(0) }
+        return digest.digest().take(8).joinToString("") { "%02x".format(it) }
     }
 
     private val TRACKING_CATEGORIES = listOf("Advertisement", "Profiling", "Location", "Identification", "Analytics")

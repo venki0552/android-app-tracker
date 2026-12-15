@@ -66,7 +66,7 @@ fun DetailScreen(
     watchedBy: List<String>,
     onBack: () -> Unit,
     onOpenApp: (String) -> Unit,
-    onAcknowledge: (titles: List<String>, ok: Boolean) -> Unit = { _, _ -> },
+    onAcknowledge: (keys: List<String>, ok: Boolean) -> Unit = { _, _ -> },
     initialDetailsOpen: Boolean = false,
     listState: LazyListState = rememberLazyListState(),
 ) {
@@ -141,11 +141,11 @@ fun DetailScreen(
                 // The worst ones first; a long list would bury everything below it.
                 val shown = if (allConcerns || main.size <= SHORT_LIST + 1) main else main.take(SHORT_LIST)
                 shown.forEach { c ->
-                    item(key = "open:" + c.title) {
+                    item(key = "open:" + c.key) {
                         ConcernRow(
-                            c, open = expanded == c.title,
-                            onToggle = { expanded = if (expanded == c.title) null else c.title },
-                            onOk = { expanded = null; onAcknowledge(listOf(c.title), true) },
+                            c, open = expanded == c.key,
+                            onToggle = { expanded = if (expanded == c.key) null else c.key },
+                            onOk = { expanded = null; onAcknowledge(listOf(c.key), true) },
                         )
                     }
                 }
@@ -156,7 +156,7 @@ fun DetailScreen(
                         }
                         Spacer(Modifier.weight(1f))
                         if (main.size > 1) {
-                            TextButton(onClick = { expanded = null; onAcknowledge(main.map { it.title }, true) }) {
+                            TextButton(onClick = { expanded = null; onAcknowledge(main.map { it.key }, true) }) {
                                 Text("I'm OK with all ${main.size}")
                             }
                         }
@@ -169,15 +169,15 @@ fun DetailScreen(
                     Toggle("Marked OK by you (${accepted.size})", acceptedOpen) { acceptedOpen = !acceptedOpen }
                 }
                 if (acceptedOpen) {
-                    item { Hint("These no longer count towards this app's risk score. They come back if the app changes.") }
+                    item { Hint("These no longer count towards this app's risk score. One comes back if it changes or gets more serious.") }
                     accepted.forEach { c ->
-                        item(key = "ok:" + c.title) {
+                        item(key = "ok:" + c.key) {
                             Row(
                                 Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(c.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                TextButton(onClick = { onAcknowledge(listOf(c.title), false) }) { Text("Undo") }
+                                TextButton(onClick = { onAcknowledge(listOf(c.key), false) }) { Text("Undo") }
                             }
                         }
                     }
@@ -236,7 +236,7 @@ private fun LazyListScope.fullDetails(
     if (minor.isNotEmpty()) {
         section("Smaller notes (${minor.size})")
         minor.forEach { c ->
-            item(key = "minor:" + c.title) {
+            item(key = "minor:" + c.key) {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -245,7 +245,7 @@ private fun LazyListScope.fullDetails(
                         Text(c.title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                         Text(c.detail, style = MaterialTheme.typography.bodySmall)
                     }
-                    TextButton(onClick = { onOk(c.title) }) { Text("OK") }
+                    TextButton(onClick = { onOk(c.key) }) { Text("OK") }
                 }
             }
         }

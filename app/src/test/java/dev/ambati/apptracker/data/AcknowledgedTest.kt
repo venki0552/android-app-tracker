@@ -17,7 +17,7 @@ class AcknowledgedTest {
     fun acceptedConcernNoLongerCountsTowardsScoreOrVerdict() {
         val high = loanApp.concerns.filter { it.severity == Severity.HIGH }
         assertTrue(high.isNotEmpty())
-        val after = loanApp.copy(acknowledged = high.map { it.title }.toSet())
+        val after = loanApp.copy(acknowledged = high.map { it.key }.toSet())
 
         assertEquals(loanApp.score - high.sumOf { it.severity.weight }, after.score)
         assertEquals(Severity.MEDIUM, after.topSeverity)
@@ -70,7 +70,7 @@ class AcknowledgedTest {
         val before = SampleData.fullResult
         assertEquals("com.quickloan.pro", before.reports.first().packageName)
 
-        val after = before.withAcknowledged(mapOf("com.quickloan.pro" to loanApp.concerns.map { it.title }.toSet()))
+        val after = before.withAcknowledged(mapOf("com.quickloan.pro" to loanApp.concerns.map { it.key }.toSet()))
 
         assertEquals(0, after.reports.first { it.packageName == "com.quickloan.pro" }.score)
         assertTrue(after.reports.first().packageName != "com.quickloan.pro")
@@ -84,9 +84,49 @@ class AcknowledgedTest {
         assertTrue(before.contains("- Accessibility service ON"))
 
         val md = ReportBuilder.markdown(
-            SampleData.fullResult.withAcknowledged(mapOf("com.quickloan.pro" to setOf("Accessibility service ON")))
+            SampleData.fullResult.withAcknowledged(
+                mapOf("com.quickloan.pro" to setOf(loanApp.concerns.first { it.title == "Accessibility service ON" }.key))
+            )
         )
         assertTrue(md.contains("### QuickLoan Pro"))
         assertFalse(md.contains("- Accessibility service ON"))
+    }
+
+    /** Accepting "4 trackers" must not hide four different trackers after an update. */
+    @Test
+    fun acceptedConcernComesBackWhenTheFactsBehindItChange() {
+        val trackers = loanApp.concerns.first { it.title.endsWith("in this app") }
+        val accepted = loanApp.copy(acknowledged = setOf(trackers.key))
+        assertFalse(trackers in accepted.openConcerns)
+
+        val changed = trackers.copy(fingerprint = "different trackers")
+        val afterUpdate = accepted.copy(concerns = loanApp.concerns.map { if (it == trackers) changed else it })
+
+        assertTrue(changed in afterUpdate.openConcerns)
+        assertEquals(loanApp.score, afterUpdate.score)
+    }
+
+    @Test
+    fun acceptedConcernComesBackWhenItGetsMoreSerious() {
+        val medium = loanApp.concerns.first { it.severity == Severity.MEDIUM }
+        val accepted = loanApp.copy(acknowledged = setOf(medium.key))
+
+        val worse = medium.copy(severity = Severity.HIGH)
+        val later = accepted.copy(concerns = loanApp.concerns.map { if (it == medium) worse else it })
+
+        assertTrue(worse in later.openConcerns)
+    }
+
+    /** Only the latest decision about a concern is kept, however often it changed. */
+    @Test
+    fun acceptingAChangedConcernReplacesTheOldDecision() {
+        val file = tempFile()
+        val trackers = loanApp.concerns.first { it.title.endsWith("in this app") }
+        val changed = trackers.copy(fingerprint = "different trackers")
+        val store = AckStore(file)
+        store.set("com.quickloan.pro", trackers.key, ok = true)
+        store.set("com.quickloan.pro", changed.key, ok = true)
+
+        assertEquals(setOf(changed.key), AckStore(file).forPackage("com.quickloan.pro"))
     }
 }

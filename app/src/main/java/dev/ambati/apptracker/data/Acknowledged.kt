@@ -1,15 +1,17 @@
 package dev.ambati.apptracker.data
 
 import dev.ambati.apptracker.model.AppReport
+import dev.ambati.apptracker.model.Concern
 import dev.ambati.apptracker.model.ScanResult
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
 /**
- * Remembers which concerns the user marked "I'm OK with this", per app. A concern is
- * identified by its title, so when the fact behind it changes (an app that checked for
- * 96 apps now checks for 120) the title changes and the concern shows up again.
+ * Remembers which concerns the user marked "I'm OK with this", per app, by [Concern.key].
+ * The key covers the concern, its severity and a hash of the facts behind it, so an accepted
+ * concern shows up again when it changes: other trackers, other apps checked for, or a
+ * higher severity.
  */
 class AckStore(private val file: File) {
 
@@ -22,10 +24,13 @@ class AckStore(private val file: File) {
     fun forPackage(pkg: String): Set<String> = map[pkg]?.toSet().orEmpty()
 
     @Synchronized
-    fun set(pkg: String, title: String, ok: Boolean) {
-        val titles = map.getOrPut(pkg) { mutableSetOf() }
-        val changed = if (ok) titles.add(title) else titles.remove(title)
-        if (titles.isEmpty()) map.remove(pkg)
+    fun set(pkg: String, key: String, ok: Boolean) {
+        val keys = map.getOrPut(pkg) { mutableSetOf() }
+        // One decision per concern: an earlier answer about an older state of it is dropped.
+        val title = Concern.titleOf(key)
+        var changed = keys.removeAll { it != key && Concern.titleOf(it) == title }
+        changed = (if (ok) keys.add(key) else keys.remove(key)) || changed
+        if (keys.isEmpty()) map.remove(pkg)
         if (changed) save()
     }
 
@@ -50,7 +55,7 @@ class AckStore(private val file: File) {
 
     private fun save() {
         val root = JSONObject()
-        for ((pkg, titles) in map) root.put(pkg, JSONArray(titles.sorted()))
+        for ((pkg, keys) in map) root.put(pkg, JSONArray(keys.sorted()))
         file.parentFile?.mkdirs()
         val tmp = File(file.parentFile, file.name + ".tmp")
         tmp.writeText(root.toString())

@@ -19,3 +19,5 @@ tools/
 /screenshots/
 # local Claude Code settings
 .claude/
+# signed bundles and demo video prepared for Google Play
+/play-upload/

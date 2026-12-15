@@ -114,9 +114,9 @@ class TrackerRepository private constructor(context: Context) {
         _result.value = r?.withAcknowledged(acks.all())
     }
 
-    /** Mark concerns of one app as accepted ([ok] = true) or bring them back. Does disk I/O. */
-    fun setAcknowledged(pkg: String, titles: Collection<String>, ok: Boolean) = synchronized(publishLock) {
-        titles.forEach { acks.set(pkg, it, ok) }
+    /** Mark concerns of one app (by [dev.ambati.apptracker.model.Concern.key]) as accepted ([ok] = true) or bring them back. Does disk I/O. */
+    fun setAcknowledged(pkg: String, keys: Collection<String>, ok: Boolean) = synchronized(publishLock) {
+        keys.forEach { acks.set(pkg, it, ok) }
         publish(latest)
     }
 

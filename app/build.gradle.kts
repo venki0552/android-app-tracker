@@ -9,12 +9,14 @@ plugins {
 
 android {
     namespace = "dev.ambati.apptracker"
+    // Stays one behind targetSdk on purpose: Paparazzi 1.3.5 can't render against the API 36
+    // platform, and nothing here calls an API 36 method. Raise it together with Paparazzi.
     compileSdk = 35
 
     defaultConfig {
         applicationId = "dev.ambati.apptracker"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 5
         versionName = "0.3.0"
     }

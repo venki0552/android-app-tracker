@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
@@ -104,6 +105,8 @@ private fun Root(vm: MainViewModel) {
         selected = pkg
     }
     val report = result?.reports?.firstOrNull { it.packageName == selected }
+    // Keeps the home screen's tab, search, filters and scroll position while an app's page is open.
+    val screens = rememberSaveableStateHolder()
 
     if (selected != null && report != null) {
         BackHandler { selected = backStack.removeLastOrNull() }
@@ -114,9 +117,9 @@ private fun Root(vm: MainViewModel) {
             watchedBy = r.watchedBy[report.packageName].orEmpty(),
             onBack = { selected = backStack.removeLastOrNull() },
             onOpenApp = open,
-            onAcknowledge = { titles, ok -> vm.setAcknowledged(report.packageName, titles, ok) },
+            onAcknowledge = { keys, ok -> vm.setAcknowledged(report.packageName, keys, ok) },
         )
-    } else {
+    } else screens.SaveableStateProvider("home") {
         HomeScreen(
             result = result,
             events = events,

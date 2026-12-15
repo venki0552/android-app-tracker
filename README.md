@@ -89,7 +89,7 @@ Many of these entries are ordinary integrations, such as sharing a video to anot
 |---|---|
 | **Apps** | Every app sorted by risk score, with a one-line summary ("sees all apps · 12 permissions · 6 trackers") |
 | **App page** | The short version first: a verdict, an "In short" card with one line each for the apps it can see, the apps it checks for, its trackers, its sensitive permissions and special access, then the top concerns. **Show full details** opens everything behind those numbers: the apps it checks for grouped by category (banking, crypto, loans, dating, health, religion, remote access, root tools) with ✓ for ones on your phone, its trackers, special access with a shortcut to the setting, and all permissions |
-| **I'm OK with this** | Mark a concern you already know about and accept (your camera app using the camera). It stops counting towards that app's risk score and moves to "Marked OK by you", with Undo. It comes back by itself if the fact behind it changes |
+| **I'm OK with this** | Mark a concern you already know about and accept (your camera app using the camera). It stops counting towards that app's risk score and moves to "Marked OK by you", with Undo. It comes back by itself if the facts behind it change (different trackers, a different list of apps it checks for) or it becomes more serious |
 | **Share an app** | A picture of what one app can see, made for posting. It only has facts about the app, nothing about your phone |
 | **Access** | Who can do what right now, across all apps: SMS, notification access, accessibility, background location, microphone, camera, contacts, photos, all files, usage access and more |
 | **Watching** | The reverse view: which apps check whether *you* have WhatsApp, your bank, and so on |
@@ -113,7 +113,7 @@ Or build from source:
 1. Open the project in **Android Studio** and let it sync, then press Run with your phone connected (USB debugging on).
 2. Or from a terminal: `./gradlew assembleDebug && adb install -r app/build/outputs/apk/debug/app-debug.apk`
 
-It requires Android 8.0+ (minSdk 26) and targets Android 15 (API 35); it was tested on Android 17 / One UI 9.
+It requires Android 8.0+ (minSdk 26) and targets Android 16 (API 36); it was tested on Android 17 / One UI 9.
 
 > **Google Play:** `QUERY_ALL_PACKAGES` is a restricted permission on Play and needs a declaration and approval. Distribution starts with GitHub Releases and F-Droid.
 
@@ -160,7 +160,7 @@ No internet permission, no account, no analytics, and backups are disabled. See 
 ## Testing
 
 ```
-./gradlew testDebugUnitTest      # 63 tests: manifest parser, DEX scanner, risk rules, app summary, accepted concerns, report, crafted-APK hardening, 16 screenshot tests
+./gradlew testDebugUnitTest      # 71 tests: manifest parser, DEX scanner, risk rules, app summary, accepted concerns, report, crafted-APK hardening, 16 screenshot tests
 ./gradlew recordPaparazziDebug   # re-render UI screenshots
 ./phone-test.sh                  # real phone over USB: install, walk every screen, save screenshots + timings
 ```
@@ -173,6 +173,7 @@ The parser tests use real binary fixtures built with `aapt2` and `d8`. The DEX t
 - Broader package categories
 - Per-app "watch" toggle, weekly digest, home-screen widget
 - F-Droid release
+- Google Play release: the listing material and the steps are in [store/play/](store/play/). It depends on Google approving the app-list permission
 
 ## Prior art
 

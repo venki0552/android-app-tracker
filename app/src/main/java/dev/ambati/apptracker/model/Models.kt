@@ -11,7 +11,23 @@ data class Concern(
     val severity: Severity,
     val title: String,
     val detail: String,
-)
+    /** Short hash of the facts this concern stands for; see [key]. */
+    val fingerprint: String = "",
+) {
+    /**
+     * What "I'm OK with this" is remembered by: the concern, how serious it is, and the facts
+     * behind it. If any of those change (other trackers, other apps checked for, a higher
+     * severity), the key changes and the concern is shown again.
+     */
+    val key: String = title + KEY_SEPARATOR + severity.name + KEY_SEPARATOR + fingerprint
+
+    companion object {
+        const val KEY_SEPARATOR = "\n"
+
+        /** The title part of a [key]. */
+        fun titleOf(key: String): String = key.substringBefore(KEY_SEPARATOR)
+    }
+}
 
 /** A `<queries><intent>` entry from an app's manifest. */
 data class QueryIntent(
@@ -134,16 +150,16 @@ data class AppReport(
     val concerns: List<Concern>,
     /** What the code scan could not read, so [trackers] may be incomplete; null when it read everything. */
     val codeScanError: String? = null,
-    /** Titles of the concerns the user marked "I'm OK with this" for this app. */
+    /** [Concern.key]s of the concerns the user marked "I'm OK with this" for this app. */
     val acknowledged: Set<String> = emptySet(),
 ) {
     val grantedDangerous: List<PermissionEntry> get() = permissions.filter { it.dangerous && it.granted }
 
     /** Concerns the user has not accepted. Only these count towards the score and the verdict. */
-    val openConcerns: List<Concern> get() = concerns.filter { it.title !in acknowledged }
+    val openConcerns: List<Concern> get() = concerns.filter { it.key !in acknowledged }
 
     /** Concerns the user accepted. Still shown, but they no longer count. */
-    val okConcerns: List<Concern> get() = concerns.filter { it.title in acknowledged }
+    val okConcerns: List<Concern> get() = concerns.filter { it.key in acknowledged }
 
     val score: Int get() = openConcerns.sumOf { it.severity.weight }
     val topSeverity: Severity? get() = openConcerns.minByOrNull { it.severity.ordinal }?.severity

@@ -166,4 +166,47 @@ class RiskEngineTest {
         assertTrue(md.contains("**SMS** (1): QuickLoan Pro"))
         assertTrue(md.contains("WhatsApp: 3"))
     }
+
+    // --- What "I'm OK with this" is tied to: an accepted concern must come back when it changes.
+
+    private fun key(i: RiskEngine.Input, titleStart: String) =
+        RiskEngine.evaluate(i).first { it.title.startsWith(titleStart) }.key
+
+    @Test
+    fun sameNumberOfDifferentTrackersIsADifferentConcern() {
+        fun ads(vararg names: String) = input(trackers = names.map { TrackerSdk(it, listOf("Advertisement")) })
+        val before = key(ads("Google AdMob", "Unity3d Ads"), "2 trackers")
+        assertEquals(before, key(ads("Unity3d Ads", "Google AdMob"), "2 trackers"))
+        assertTrue(before != key(ads("Google AdMob", "Pangle"), "2 trackers"))
+    }
+
+    @Test
+    fun sameNumberOfDifferentCheckedAppsIsADifferentConcern() {
+        fun checks(vararg pkgs: String, onPhone: Int = 0) =
+            input().copy(queries = ManifestQueries(packages = pkgs.toList()), queriedInstalledCount = onPhone)
+        val before = key(checks("com.bank.one", "com.shop.two"), "Checks whether 2")
+        assertTrue(before != key(checks("com.bank.one", "com.dating.three"), "Checks whether 2"))
+        // What happens to be installed on this phone today is not part of what was accepted.
+        assertEquals(before, key(checks("com.shop.two", "com.bank.one", onPhone = 2), "Checks whether 2"))
+    }
+
+    @Test
+    fun aConcernThatGotMoreSeriousIsADifferentConcern() {
+        val sms = listOf(p("READ_SMS"))
+        val asDefaultSmsApp = key(input(sms, roles = setOf(DefaultRole.SMS)), "Can read your SMS")
+        val afterLosingTheRole = key(input(sms), "Can read your SMS")
+        assertTrue(asDefaultSmsApp != afterLosingTheRole)
+    }
+
+    @Test
+    fun aDifferentInstallerIsADifferentConcern() {
+        val unknown = key(input(installer = null), RiskEngine.NOT_FROM_A_STORE)
+        assertTrue(unknown != key(input(installer = "com.some.browser"), RiskEngine.NOT_FROM_A_STORE))
+    }
+
+    @Test
+    fun readingMoreSmsPermissionsIsADifferentConcern() {
+        val one = key(input(listOf(p("RECEIVE_SMS"))), "Can read your SMS")
+        assertTrue(one != key(input(listOf(p("RECEIVE_SMS"), p("READ_SMS"))), "Can read your SMS"))
+    }
 }

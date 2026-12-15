@@ -149,7 +149,7 @@ fun ShareCard(report: AppReport, modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            "Android App Tracker · free and open source", color = Color.White,
+            "App Tracker · free and open source", color = Color.White,
             fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall,
         )
         Text(PROJECT_URL, color = CardMint, style = MaterialTheme.typography.bodySmall)
@@ -239,7 +239,7 @@ object ShareImage {
         val send = Intent(Intent.ACTION_SEND)
             .setType("image/png")
             .putExtra(Intent.EXTRA_STREAM, uri)
-            .putExtra(Intent.EXTRA_TEXT, "What $appLabel can see on a phone. Checked with Android App Tracker (free, open source): https://$PROJECT_URL")
+            .putExtra(Intent.EXTRA_TEXT, "What $appLabel can see on a phone. Checked with App Tracker (free, open source): https://$PROJECT_URL")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = ClipData.newUri(context.contentResolver, "App Tracker card", uri)
         context.startActivity(Intent.createChooser(send, "Share").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

@@ -26,7 +26,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** "I'm OK with this" (or undo) for some concerns of one app. */
-    fun setAcknowledged(pkg: String, titles: List<String>, ok: Boolean) {
-        viewModelScope.launch(Dispatchers.IO) { runCatching { repo.setAcknowledged(pkg, titles, ok) } }
+    fun setAcknowledged(pkg: String, keys: List<String>, ok: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) { runCatching { repo.setAcknowledged(pkg, keys, ok) } }
     }
 }

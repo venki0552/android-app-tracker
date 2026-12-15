@@ -37,6 +37,8 @@ object RiskEngine {
         val installerVerified: Boolean,
         /** What the code scan could not read, or null when it read everything (or hasn't run). */
         val codeScanError: String?,
+        /** The default-app jobs this app holds right now (phone app, SMS app). */
+        val defaultRoles: Set<DefaultRole>,
     )
 
     fun evaluate(i: Input): List<Concern> {
@@ -54,23 +56,47 @@ object RiskEngine {
             )
         }
 
-        // 2. Granted runtime permissions that expose personal data
+        // The phone app the user chose. (The default SMS app is already listed as special access.)
+        if (DefaultRole.DIALER in i.defaultRoles) {
+            out += Concern(
+                if (i.isSystem) Severity.LOW else Severity.MEDIUM,
+                "Default phone app",
+                "Handles your calls and sees your call history. Android also lets it use your SMS, contacts, microphone and camera.",
+            )
+        }
+
+        // 2. Granted runtime permissions that expose personal data.
+        // A permission Android itself gives to the user's default phone or SMS app is expected:
+        // it is listed as info, and the reason is the role, not the permission.
+        fun roleCovering(permission: String) = i.defaultRoles.firstOrNull { permission in it.permissions }
+        fun expected(role: DefaultRole) = "Android gives this to the app you chose as your ${role.label}."
+
         val grantedNames = i.permissions.filter { it.granted }.map { it.name }.toSet()
         val smsRead = grantedNames.intersect(SMS_READ)
         if (smsRead.isNotEmpty()) {
+            val role = roleCovering(smsRead.first())
             out += Concern(
-                if (i.isSystem) Severity.MEDIUM else Severity.HIGH,
+                when {
+                    role != null -> Severity.LOW
+                    i.isSystem -> Severity.MEDIUM
+                    else -> Severity.HIGH
+                },
                 "Can read your SMS (incl. OTPs)",
-                permissionWhy("android.permission.READ_SMS"),
+                role?.let(::expected) ?: permissionWhy("android.permission.READ_SMS"),
             )
         }
         for (p in i.permissions.filter { it.granted && it.name !in SMS_READ }) {
             val info = PermissionCatalog.info(p.name) ?: continue
             val sev = info.severity ?: continue
+            val role = roleCovering(p.name)
             out += Concern(
-                if (i.isSystem && sev == Severity.HIGH) Severity.MEDIUM else sev,
+                when {
+                    role != null -> Severity.LOW
+                    i.isSystem && sev == Severity.HIGH -> Severity.MEDIUM
+                    else -> sev
+                },
                 "Allowed: ${info.friendly}",
-                permissionWhy(p.name),
+                role?.let(::expected) ?: permissionWhy(p.name),
             )
         }
 

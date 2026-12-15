@@ -129,6 +129,7 @@ class AppScanner(private val context: Context, private val cache: ScanCache) {
                 queriedInstalledCount = cached.queries.packages.count { it in installedNames },
                 installerVerified = isVerifiedStore(installer),
                 codeScanError = cached.codeScanError,
+                defaultRoles = special?.rolesFor(pkg).orEmpty(),
             )
         )
 

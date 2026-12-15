@@ -7,6 +7,7 @@ import android.content.Context
 import android.os.Build
 import android.provider.Settings
 import android.provider.Telephony
+import android.telecom.TelecomManager
 import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.InputMethodManager
 import androidx.core.app.NotificationManagerCompat
@@ -35,6 +36,10 @@ class SpecialAccessReader(private val context: Context) {
     }.getOrDefault(emptySet())
 
     private val defaultSms: String? = runCatching { Telephony.Sms.getDefaultSmsPackage(context) }.getOrNull()
+
+    private val defaultDialer: String? = runCatching {
+        context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage
+    }.getOrNull()
 
     private val keyboardPkgs: Set<String> = runCatching {
         val imm = context.getSystemService(InputMethodManager::class.java)
@@ -66,6 +71,12 @@ class SpecialAccessReader(private val context: Context) {
             opAllowed("android:manage_external_storage", uid, pkg) == true
         ) out += SpecialAccess.ALL_FILES
         return out
+    }
+
+    /** The default-app jobs [pkg] holds: the phone app and the SMS app the user chose. */
+    fun rolesFor(pkg: String): Set<DefaultRole> = buildSet {
+        if (pkg == defaultDialer) add(DefaultRole.DIALER)
+        if (pkg == defaultSms) add(DefaultRole.SMS)
     }
 
     /** true = allowed, false = denied, null = default/unknown (couldn't tell). */

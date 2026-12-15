@@ -45,7 +45,7 @@ object SampleData {
         val concerns = RiskEngine.evaluate(
             RiskEngine.Input(
                 isSystem, installer, target, permissions, qap, special, queries, sdks, installedHere,
-                installerVerified = installer != null, codeScanError = null,
+                installerVerified = installer != null, codeScanError = null, defaultRoles = emptySet(),
             )
         )
         return AppReport(

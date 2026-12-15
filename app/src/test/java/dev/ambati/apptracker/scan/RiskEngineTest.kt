@@ -16,13 +16,15 @@ class RiskEngineTest {
     private fun input(
         perms: List<String> = emptyList(), installer: String? = "com.android.vending", isSystem: Boolean = false,
         special: Set<SpecialAccess> = emptySet(), queried: Int = 0, trackers: List<TrackerSdk> = emptyList(),
-        installerVerified: Boolean = true, codeScanError: String? = null,
+        installerVerified: Boolean = true, codeScanError: String? = null, roles: Set<DefaultRole> = emptySet(),
     ) = RiskEngine.Input(
         isSystem, installer, 35,
         perms.map { PermissionEntry(it, it, granted = true, dangerous = true) },
         false, special, ManifestQueries(packages = List(queried) { "com.example.app$it" }), trackers, 0,
-        installerVerified = installerVerified, codeScanError = codeScanError,
+        installerVerified = installerVerified, codeScanError = codeScanError, defaultRoles = roles,
     )
+
+    private fun p(name: String) = "android.permission.$name"
 
     private fun titles(i: RiskEngine.Input) = RiskEngine.evaluate(i).map { it.title }
 
@@ -53,6 +55,62 @@ class RiskEngineTest {
     fun sideloadedAppsAreFlagged() {
         assertTrue(titles(input(installer = null)).contains("Not installed from an app store"))
         assertTrue(!titles(input(installer = "org.fdroid.fdroid")).contains("Not installed from an app store"))
+    }
+
+    /** The phone app you chose needs calls, call history, SMS, contacts and the microphone to work. */
+    @Test
+    fun defaultPhoneAppIsNotHighRiskForWhatAPhoneAppNeeds() {
+        val perms = listOf("READ_SMS", "RECEIVE_SMS", "SEND_SMS", "READ_CALL_LOG", "WRITE_CALL_LOG",
+            "PROCESS_OUTGOING_CALLS", "CALL_PHONE", "READ_PHONE_STATE", "READ_CONTACTS", "RECORD_AUDIO", "CAMERA").map(::p)
+        val withRole = RiskEngine.evaluate(input(perms, roles = setOf(DefaultRole.DIALER)))
+        val permissionConcerns = withRole.filter { it.title.startsWith("Allowed:") || it.title.contains("SMS") }
+
+        assertEquals(10, permissionConcerns.size)
+        assertEquals(emptyList<String>(), permissionConcerns.filter { it.severity != Severity.LOW }.map { it.title })
+        assertTrue(permissionConcerns.all { it.detail.contains("default phone app") })
+        // The same permissions on an app that is not the phone app are still high risk.
+        assertTrue(RiskEngine.evaluate(input(perms)).any { it.severity == Severity.HIGH })
+    }
+
+    /** Being the phone app explains phone access. It does not explain location. */
+    @Test
+    fun defaultPhoneAppIsStillFlaggedForAccessAPhoneAppDoesNotNeed() {
+        val c = RiskEngine.evaluate(input(
+            listOf(p("READ_CALL_LOG"), p("ACCESS_FINE_LOCATION"), p("ACCESS_BACKGROUND_LOCATION")),
+            roles = setOf(DefaultRole.DIALER),
+        ))
+        assertEquals(Severity.MEDIUM, c.first { it.title == "Allowed: Precise location" }.severity)
+        assertEquals(Severity.HIGH, c.first { it.title.contains("Location all the time") }.severity)
+    }
+
+    @Test
+    fun defaultSmsAppIsNotHighRiskForSmsButIsForCallHistory() {
+        val c = RiskEngine.evaluate(input(
+            listOf(p("READ_SMS"), p("SEND_SMS"), p("READ_CONTACTS"), p("READ_CALL_LOG")),
+            roles = setOf(DefaultRole.SMS),
+        ))
+        assertEquals(Severity.LOW, c.first { it.title.startsWith("Can read your SMS") }.severity)
+        assertEquals(Severity.LOW, c.first { it.title.startsWith("Allowed: Send SMS") }.severity)
+        assertEquals(Severity.LOW, c.first { it.title == "Allowed: Read your contacts" }.severity)
+        assertTrue(c.first { it.title.startsWith("Can read your SMS") }.detail.contains("default SMS app"))
+        assertEquals(Severity.HIGH, c.first { it.title == "Allowed: Read your call history" }.severity)
+    }
+
+    /** Which app handles your calls is worth one line of its own, more so when it did not come with the phone. */
+    @Test
+    fun beingTheDefaultPhoneAppIsShownAsOneConcern() {
+        fun sev(system: Boolean) = RiskEngine.evaluate(input(isSystem = system, roles = setOf(DefaultRole.DIALER)))
+            .first { it.title == "Default phone app" }.severity
+        assertEquals(Severity.MEDIUM, sev(false))
+        assertEquals(Severity.LOW, sev(true))
+        assertEquals(null, RiskEngine.evaluate(input()).firstOrNull { it.title == "Default phone app" })
+    }
+
+    /** The default SMS app is already listed as special access; the role must not list it twice. */
+    @Test
+    fun defaultSmsAppIsListedOnce() {
+        val c = RiskEngine.evaluate(input(special = setOf(SpecialAccess.DEFAULT_SMS), roles = setOf(DefaultRole.SMS)))
+        assertEquals(1, c.count { it.title == "Default SMS app" })
     }
 
     /** Any app can call itself "org.fdroid.fdroid". The name only counts when the store is confirmed. */

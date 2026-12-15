@@ -153,12 +153,12 @@ No internet permission, no account, no analytics, and backups are disabled. See 
 - **Unreadable code:** if part of an app's code can't be read (a DEX file over 96 MB, or one with broken entries), the app's page says "Code scan incomplete" and lists the trackers found in the rest.
 - **Hidden apps:** apps inside Private Space, a work profile or another user profile aren't visible.
 - **Categories:** package categories come from a curated list plus keyword guesses. Contributions are welcome.
-- **Default apps:** your default phone and SMS apps are currently scored as high risk for permissions their role requires. This is being fixed.
+- **Default apps:** access that Android itself gives to your default phone app and default SMS app (calls, call history, SMS, contacts, microphone, camera, and storage for the SMS app) is listed as info, not as a risk. Anything else they hold, such as location, is scored as usual, and a phone app that did not come with the phone still gets one "Default phone app" concern.
 
 ## Testing
 
 ```
-./gradlew testDebugUnitTest      # 38 tests: manifest parser, DEX scanner, risk rules, report, crafted-APK hardening, 12 screenshot tests
+./gradlew testDebugUnitTest      # 43 tests: manifest parser, DEX scanner, risk rules, report, crafted-APK hardening, 12 screenshot tests
 ./gradlew recordPaparazziDebug   # re-render UI screenshots
 ./phone-test.sh                  # real phone over USB: install, walk every screen, save screenshots + timings
 ```
@@ -167,7 +167,6 @@ The parser tests use real binary fixtures built with `aapt2` and `d8`. The DEX t
 
 ## Roadmap
 
-- Downgrade permissions that an app's default role requires (dialer, SMS)
 - A Watching tab that focuses on third-party apps watching yours
 - Broader package categories
 - Per-app "watch" toggle, weekly digest, home-screen widget
